@@ -24,6 +24,9 @@ class PaymentResult {
   /// Payment signature for verification
   final String? signature;
 
+  /// Mandate ID, when the checkout set up a recurring payment (UPI AutoPay).
+  final String? mandateId;
+
   /// Error code if payment failed
   final String? errorCode;
 
@@ -35,6 +38,7 @@ class PaymentResult {
     this.paymentId,
     this.orderId,
     this.signature,
+    this.mandateId,
     this.errorCode,
     this.errorMessage,
   });
@@ -62,12 +66,18 @@ class PaymentResult {
       paymentId: map['paymentId'] as String?,
       orderId: map['orderId'] as String?,
       signature: map['signature'] as String?,
+      mandateId: map['mandateId'] as String?,
       errorCode: map['errorCode'] as String?,
       errorMessage: map['errorMessage'] as String?,
     );
   }
 
-  /// Checks if the payment was successful
+  /// Checks if the checkout reported success.
+  ///
+  /// This is the Zoho SDK's word, not proof that money moved: for a Bank
+  /// Transfer the SDK reports success once the customer has the account
+  /// details, before they have paid. Confirm the payment on your backend
+  /// (Zoho's Payment Retrieve API or webhooks) before treating it as paid.
   bool get isSuccess => status == PaymentStatus.success;
 
   /// Checks if the payment failed
@@ -83,6 +93,7 @@ class PaymentResult {
       'paymentId': paymentId,
       'orderId': orderId,
       'signature': signature,
+      'mandateId': mandateId,
       'errorCode': errorCode,
       'errorMessage': errorMessage,
     };
