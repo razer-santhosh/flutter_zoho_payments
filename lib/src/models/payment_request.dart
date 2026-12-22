@@ -1,3 +1,4 @@
+import '../models/zoho_domain.dart';
 import '../models/zoho_environment.dart';
 
 /// Represents a payment request to be processed by Zoho Payments
@@ -29,6 +30,16 @@ class PaymentRequest {
   /// Payment environment (default: sandbox)
   final ZohoEnvironment environment;
 
+  /// Your invoice number for this payment, shown on Zoho's records
+  /// (max 50 characters).
+  final String? invoiceNumber;
+
+  /// Your own reference for this payment, such as an order number.
+  final String? referenceNumber;
+
+  /// The Zoho Payments data centre your account is on (default: india).
+  final ZohoDomain domain;
+
   PaymentRequest({
     required this.paymentSessionId,
     required this.amount,
@@ -39,6 +50,9 @@ class PaymentRequest {
     this.customerPhone,
     this.paymentMethod,
     this.environment = ZohoEnvironment.sandbox,
+    this.invoiceNumber,
+    this.referenceNumber,
+    this.domain = ZohoDomain.india,
   });
 
   /// Converts the payment request to a map for method channel communication
@@ -53,6 +67,9 @@ class PaymentRequest {
       'customerPhone': customerPhone,
       'paymentMethod': paymentMethod?.toString().split('.').last,
       'environment': environment.toString().split('.').last,
+      'invoiceNumber': invoiceNumber,
+      'referenceNumber': referenceNumber,
+      'domain': domain.name,
     };
   }
 }

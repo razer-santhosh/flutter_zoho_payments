@@ -28,7 +28,8 @@ plugins {
 }
 
 android {
-    compileSdk = 34
+    // paymentsdk 1.0.6 brings androidx.core 1.16, which needs 35 or later.
+    compileSdk = 35
     namespace = "com.flutter.zoho_payments"
     
     compileOptions {
@@ -64,5 +65,5 @@ android {
 dependencies {
     val kotlinVersion = "1.9.0"
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:$kotlinVersion")
-    implementation("com.zoho.paymentsdk:paymentsdk:1.0.0")
+    implementation("com.zoho.paymentsdk:paymentsdk:1.0.6")
 }

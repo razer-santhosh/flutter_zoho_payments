@@ -13,7 +13,9 @@ import io.flutter.plugin.common.MethodChannel.Result
 import io.flutter.plugin.common.PluginRegistry
 import com.zoho.paymentsdk.CheckoutSDK
 import com.zoho.paymentsdk.model.CheckoutOptions
+import com.zoho.paymentsdk.model.PaymentFailureObject
 import com.zoho.paymentsdk.model.PaymentMethod
+import com.zoho.paymentsdk.model.PaymentSuccessObject
 import com.zoho.paymentsdk.ZohoPayCheckoutCallback
 import com.zoho.paymentsdk.ZohoPayDomain
 import com.zoho.paymentsdk.ZohoPaymentsEnvironment
@@ -66,19 +68,27 @@ class ZohoPaymentsPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Lifec
         val customerName = call.argument<String>("customerName") ?: ""
         val customerEmail = call.argument<String>("customerEmail") ?: ""
         val customerPhone = call.argument<String>("customerPhone") ?: ""
+        val invoiceNumber = call.argument<String>("invoiceNumber") ?: ""
+        val referenceNumber = call.argument<String>("referenceNumber") ?: ""
         val paymentMethodString = call.argument<String>("paymentMethod")
         val environmentString = call.argument<String>("environment") ?: "sandbox"
-        
+        val domainString = call.argument<String>("domain") ?: "india"
+
         val paymentMethod = when(paymentMethodString) {
           "card" -> PaymentMethod.CARD
           "netBanking" -> PaymentMethod.NET_BANKING
           "upi" -> PaymentMethod.UPI
           else -> null
         }
-        
+
         val environment = when(environmentString) {
           "live" -> ZohoPaymentsEnvironment.live
           else -> ZohoPaymentsEnvironment.sandbox
+        }
+
+        val domain = when(domainString) {
+          "us" -> ZohoPayDomain.US
+          else -> ZohoPayDomain.IN
         }
 
         if (paymentSessionId == null) {
@@ -93,8 +103,8 @@ class ZohoPaymentsPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Lifec
           val checkoutOptions = CheckoutOptions(
             paymentSessionId,  // paymentSessionId
             description,       // description
-            "",                // invoiceNumber (optional)
-            "",                // referenceNumber (optional)
+            invoiceNumber,     // invoiceNumber (optional)
+            referenceNumber,   // referenceNumber (optional)
             customerName,      // name
             customerEmail,     // email
             customerPhone,     // phone
@@ -104,24 +114,28 @@ class ZohoPaymentsPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Lifec
           CheckoutSDK.showCheckout(
             activity!!,
             checkoutOptions,
-            ZohoPayDomain.IN,
+            domain,
             environment,
             object : ZohoPayCheckoutCallback {
-              override fun onPaymentSuccess(paymentId: String, signature: String) {
+              // paymentsdk 1.0.3+ hands results over as objects (was
+              // onPaymentSuccess(paymentId, signature) in 1.0.0).
+              override fun onPaymentSuccess(obj: PaymentSuccessObject) {
                 val resultMap = hashMapOf<String, Any?>(
                   "status" to "success",
-                  "paymentId" to paymentId,
-                  "signature" to signature
+                  "paymentId" to obj.paymentId,
+                  "signature" to obj.signature,
+                  "mandateId" to obj.mandateId
                 )
                 pendingResult?.success(resultMap)
                 pendingResult = null
                 isPaymentInProgress = false
               }
 
-              override fun onPaymentFailure(error: String) {
+              override fun onPaymentFailure(obj: PaymentFailureObject) {
                 val resultMap = hashMapOf<String, Any?>(
                   "status" to "failure",
-                  "errorMessage" to error
+                  "errorCode" to obj.code,
+                  "errorMessage" to obj.message
                 )
                 pendingResult?.success(resultMap)
                 pendingResult = null

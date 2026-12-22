@@ -12,8 +12,8 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
     private var accountId: String?
 
     #if canImport(ZohoPayments)
-    private var checkoutSandbox: ZohoPaymentsCheckout?
-    private var checkoutLive: ZohoPaymentsCheckout?
+    /// One checkout per environment + domain, built on first use.
+    private var checkouts: [String: ZohoPaymentsCheckout] = [:]
     #endif
 
     public static func register(with registrar: FlutterPluginRegistrar) {
@@ -47,12 +47,14 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
         self.accountId = accountId
 
         #if canImport(ZohoPayments)
+        // Checkouts are built with the credentials, so new ones invalidate them.
+        checkouts.removeAll()
         // Lazily build per-environment checkout instances during startPayment.
         // We just cache credentials here to mirror the Android contract.
         result(true)
         #else
         result(FlutterError(code: "SDK_MISSING",
-                            message: "ZohoPayments iOS SDK is not linked. Add the Swift Package https://github.com/zoho/zpayments-ios-sdk to your Runner target.",
+                            message: "ZohoPayments iOS SDK is not linked. Add source 'https://github.com/zoho/zpayments-ios-sdk.git' to ios/Podfile and run pod install (see README).",
                             details: nil))
         #endif
     }
@@ -78,7 +80,10 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
         let customerName = (args["customerName"] as? String) ?? ""
         let customerEmail = (args["customerEmail"] as? String) ?? ""
         let customerPhone = (args["customerPhone"] as? String) ?? ""
+        let invoiceNumber = (args["invoiceNumber"] as? String) ?? ""
+        let referenceNumber = (args["referenceNumber"] as? String) ?? ""
         let environmentString = (args["environment"] as? String) ?? "sandbox"
+        let domainString = (args["domain"] as? String) ?? "india"
         let paymentMethodString = args["paymentMethod"] as? String
 
         guard let viewController = topViewController() else {
@@ -89,13 +94,17 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
         }
 
         let environment: ZohoPaymentsEnvironment = (environmentString == "live") ? .live : .sandbox
-        let checkout = checkoutInstance(for: environment, apiKey: apiKey, accountId: accountId)
+        let domain: ZohoPaymentsDomain = (domainString == "us") ? .US : .IN
+        let checkout = checkoutInstance(for: environment,
+                                        domain: domain,
+                                        apiKey: apiKey,
+                                        accountId: accountId)
 
         let options = CheckoutOptions(
             paymentSessionId: paymentSessionId,
             description: description,
-            invoiceNumber: "",
-            referenceNumber: "",
+            invoiceNumber: invoiceNumber,
+            referenceNumber: referenceNumber,
             name: customerName,
             email: customerEmail,
             phone: customerPhone,
@@ -110,7 +119,7 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
         }
         #else
         result(FlutterError(code: "SDK_MISSING",
-                            message: "ZohoPayments iOS SDK is not linked. Add the Swift Package https://github.com/zoho/zpayments-ios-sdk to your Runner target.",
+                            message: "ZohoPayments iOS SDK is not linked. Add source 'https://github.com/zoho/zpayments-ios-sdk.git' to ios/Podfile and run pod install (see README).",
                             details: nil))
         #endif
     }
@@ -130,35 +139,26 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
 
     #if canImport(ZohoPayments)
     private func checkoutInstance(for environment: ZohoPaymentsEnvironment,
+                                  domain: ZohoPaymentsDomain,
                                   apiKey: String,
                                   accountId: String) -> ZohoPaymentsCheckout {
-        switch environment {
-        case .live:
-            if let cached = checkoutLive { return cached }
-            let instance = ZohoPaymentsCheckout(apiKey: apiKey,
-                                                accountId: accountId,
-                                                domain: .IN,
-                                                environment: .live,
-                                                withCheckoutDelegate: self)
-            checkoutLive = instance
-            return instance
-        default:
-            if let cached = checkoutSandbox { return cached }
-            let instance = ZohoPaymentsCheckout(apiKey: apiKey,
-                                                accountId: accountId,
-                                                domain: .IN,
-                                                environment: .sandbox,
-                                                withCheckoutDelegate: self)
-            checkoutSandbox = instance
-            return instance
-        }
+        let key = "\(environment == .live ? "live" : "sandbox")-\(domain == .US ? "us" : "in")"
+        if let cached = checkouts[key] { return cached }
+        let instance = ZohoPaymentsCheckout(apiKey: apiKey,
+                                            accountId: accountId,
+                                            domain: domain,
+                                            environment: environment,
+                                            withCheckoutDelegate: self)
+        checkouts[key] = instance
+        return instance
     }
 
+    // The iOS SDK's cases are lower camel case (`.card`, `.netBanking`, `.upi`).
     private func mapPaymentMethod(_ value: String?) -> PaymentMethod? {
         switch value {
-        case "card": return .CARD
-        case "netBanking": return .NET_BANKING
-        case "upi": return .UPI
+        case "card": return .card
+        case "netBanking": return .netBanking
+        case "upi": return .upi
         default: return nil
         }
     }
@@ -172,7 +172,8 @@ extension ZohoPaymentsPlugin: ZohoPaymentsCheckoutDelegate {
         let payload: [String: Any?] = [
             "status": "success",
             "paymentId": object.paymentId,
-            "signature": object.signature
+            "signature": object.signature,
+            "mandateId": object.mandateId
         ]
         pending(payload)
         pendingResult = nil
@@ -182,9 +183,10 @@ extension ZohoPaymentsPlugin: ZohoPaymentsCheckoutDelegate {
     public func onPaymentFailure(object: PaymentFailureObject) {
         guard isPaymentInProgress, let pending = pendingResult else { return }
         let message = object.message
-        let isCancellation = message.lowercased().contains("cancel")
+        let isCancellation = "\(object.code) \(message)".lowercased().contains("cancel")
         let payload: [String: Any?] = [
             "status": isCancellation ? "cancelled" : "failure",
+            "errorCode": object.code,
             "errorMessage": message
         ]
         pending(payload)
