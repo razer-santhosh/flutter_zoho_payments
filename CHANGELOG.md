@@ -13,6 +13,8 @@
 
 ### Fixed
 - iOS: payment method preselection used `.CARD` / `.NET_BANKING` / `.UPI`; the SDK's cases are `.card` / `.netBanking` / `.upi`.
+- iOS: the "SDK not linked" error now points to the CocoaPods source instead of the old Swift Package.
+- README: states that this is a community plugin, not affiliated with Zoho.
 
 ### Known issues
 - Bank Transfer: tapping **Download challan** in the Android checkout shows a black screen, then the SDK reports success before any money has moved. This is a Zoho SDK bug, present up to 1.0.6, and has been reported to Zoho. Verify every payment on your backend. See README → Known issues.

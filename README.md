@@ -2,6 +2,8 @@
 
 A Flutter plugin for integrating Zoho Payments SDK into your Flutter applications. This plugin provides a simple and secure way to accept payments through Zoho's payment gateway.
 
+> **Community plugin.** This package is not made, endorsed or supported by Zoho. It wraps Zoho's own native SDKs (`com.zoho.paymentsdk:paymentsdk` on Android, `ZohoPayments-pod` on iOS). "Zoho" and "Zoho Payments" are trademarks of Zoho Corporation.
+
 ## Screenshots & Demo
 
 ### Demo Video

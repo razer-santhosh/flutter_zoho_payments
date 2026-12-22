@@ -54,7 +54,7 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
         result(true)
         #else
         result(FlutterError(code: "SDK_MISSING",
-                            message: "ZohoPayments iOS SDK is not linked. Add the Swift Package https://github.com/zoho/zpayments-ios-sdk to your Runner target.",
+                            message: "ZohoPayments iOS SDK is not linked. Add source 'https://github.com/zoho/zpayments-ios-sdk.git' to ios/Podfile and run pod install (see README).",
                             details: nil))
         #endif
     }
@@ -119,7 +119,7 @@ public class ZohoPaymentsPlugin: NSObject, FlutterPlugin {
         }
         #else
         result(FlutterError(code: "SDK_MISSING",
-                            message: "ZohoPayments iOS SDK is not linked. Add the Swift Package https://github.com/zoho/zpayments-ios-sdk to your Runner target.",
+                            message: "ZohoPayments iOS SDK is not linked. Add source 'https://github.com/zoho/zpayments-ios-sdk.git' to ios/Podfile and run pod install (see README).",
                             details: nil))
         #endif
     }
